@@ -721,3 +721,504 @@ footer i{ color:var(--pink-500); }
 #stShareBlock .stream-file{ justify-content:flex-start; margin-top:8px; }
 #stShareBlock .tiny{ display:block; margin-top:6px; }
 #stShareBlock h3 .tiny{ display:inline; margin:0; }
+
+/* ===== Live chat: komentar di atas video, bisa di-scroll ===== */
+.chat-overlay{
+  position:absolute;
+  left:10px;
+  bottom:10px;
+  width:min(72%, 340px);
+  max-height:42%;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  z-index:5;
+  pointer-events:none;
+}
+.chat-overlay.viewer{ bottom:56px; }   /* di atas kontrol bawaan video */
+.chat-list{
+  overflow-y:auto;
+  max-height:100%;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  pointer-events:auto;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.5) transparent;
+  -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 18px);
+          mask-image:linear-gradient(to bottom, transparent 0, #000 18px);
+}
+.chat-list::-webkit-scrollbar{ width:5px; }
+.chat-list::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.5); border-radius:4px; }
+.chat-msg{
+  background:rgba(0,0,0,.45);
+  color:#fff;
+  font-size:13px;
+  line-height:1.35;
+  padding:5px 11px;
+  border-radius:14px;
+  align-self:flex-start;
+  max-width:100%;
+  word-break:break-word;
+  cursor:pointer;
+}
+.chat-msg .chat-name{ font-weight:700; margin-right:6px; color:#ffc2dd; }
+.chat-msg.host .chat-name{ color:#fff; background:var(--pink-500); padding:1px 8px; border-radius:999px; font-size:11px; }
+.chat-msg.system{
+  background:rgba(255,255,255,.22);
+  font-style:italic;
+  font-size:12px;
+  cursor:default;
+}
+.chat-input-row{
+  display:flex;
+  gap:8px;
+  width:100%;
+  justify-content:center;
+  align-items:center;
+}
+.chat-input-row .stream-input{ flex:1 1 auto; max-width:none; }
+.chat-input-row .btn{ padding:9px 18px; font-size:13px; white-space:nowrap; }
+
+/* =====================================================
+   SLIDER 3 TAB (override slider 2 tab di atas)
+   ===================================================== */
+.section-switch{ width:min(560px, 92vw); }
+.section-switch .switch-pill{ width:calc((100% - 10px) / 3); }
+.section-switch[data-active="stream"] .switch-pill{ transform:translateX(100%); }
+.section-switch[data-active="conference"] .switch-pill{ transform:translateX(200%); }
+@media(max-width:480px){ .section-switch button{ font-size:12px; gap:5px; } }
+
+/* =====================================================
+   KOTAK KAMERA PINK SEBELUM IZIN (booth + conference) & LAYAR LIVE ENDED
+   ===================================================== */
+.cam-box.idle, .cf-preview.idle, .stream-box.ended{ background:#ffe3f0; }
+.cam-box.idle::before, .cf-preview.idle::before, .stream-box.ended::before{
+  content:'';
+  position:absolute;
+  inset:-30px;
+  background:
+    radial-gradient(circle at 25% 30%, var(--pink-300) 0, transparent 45%),
+    radial-gradient(circle at 75% 65%, var(--pink-400) 0, transparent 50%),
+    radial-gradient(circle at 55% 20%, #fff 0, transparent 40%);
+  filter:blur(24px);
+}
+.cam-box.idle video, .cf-preview.idle video{ opacity:0; }
+.cam-box.denied, .cf-preview.denied{ background:#000; }
+.stream-box.ended video{ visibility:hidden; }
+
+/* popup "not connected" muncul dengan animasi */
+.status-overlay .status-line{ animation:popIn .45s cubic-bezier(.2,.9,.3,1.3) both; }
+.status-overlay .status-line + .status-line{ animation-delay:.12s; }
+@keyframes popIn{
+  from{ opacity:0; transform:translateY(-10px) scale(.92); }
+  to{ opacity:1; transform:none; }
+}
+
+/* layar "live has ended" di atas video penonton */
+.end-overlay{
+  position:absolute; inset:0; z-index:8;
+  display:flex; align-items:center; justify-content:center;
+  padding:16px;
+  background:rgba(255,255,255,.35);
+  backdrop-filter:blur(6px);
+  animation:paneIn .35s ease both;
+}
+.end-overlay[hidden]{ display:none; }
+.end-card{
+  text-align:center;
+  background:#fff;
+  border-radius:22px;
+  padding:22px 28px;
+  box-shadow:var(--shadow);
+  max-width:320px;
+}
+.end-icon{
+  width:54px; height:54px; margin:0 auto 10px;
+  border-radius:50%;
+  background:linear-gradient(135deg, var(--pink-400), var(--pink-600));
+  color:#fff; font-size:22px;
+  display:flex; align-items:center; justify-content:center;
+}
+.end-card h3{ color:var(--pink-700); font-size:20px; margin-bottom:6px; }
+.end-card p{ color:#a15577; font-size:13px; margin-bottom:14px; line-height:1.5; }
+
+/* =====================================================
+   CONFERENCE
+   ===================================================== */
+.cf-lobby{
+  display:flex; gap:22px; flex-wrap:wrap;
+  justify-content:center; align-items:flex-start;
+  max-width:1200px; margin:0 auto;
+}
+.cf-lobby[hidden], .cf-meeting[hidden]{ display:none; }
+.cf-lobby-main{ width:620px; max-width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.cf-preview{
+  position:relative; width:100%;
+  aspect-ratio:16 / 9;
+  background:#000;
+  border-radius:22px; overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.cf-preview video{ width:100%; height:100%; object-fit:contain; display:block; }   /* rasio asli, tidak dipotong. mirror dilakukan di canvas */
+.cf-level{
+  position:absolute; left:14px; bottom:14px; z-index:6;
+  width:96px; height:8px; border-radius:999px;
+  background:rgba(0,0,0,.35); overflow:hidden;
+}
+.cf-level span{ display:block; height:100%; width:0; background:#7cffb2; transition:width .1s; }
+.cf-lobby-actions{ display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+.cf-form{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; width:100%; }
+.cf-form .stream-input{ max-width:none; }
+.cf-status{ margin-top:16px; }
+
+.cf-controls h3{ margin:14px 0 8px; }
+.cf-controls h3:first-child{ margin-top:0; }
+.cf-range{ display:flex; align-items:center; gap:10px; font-size:12px; margin-bottom:6px; color:var(--pink-900); }
+.cf-range span{ width:76px; flex:none; }
+.cf-range input{ flex:1; accent-color:var(--pink-500); min-width:0; }
+.cf-mini{ padding:8px 16px; font-size:12px; }
+
+/* tombol bulat */
+.cf-ibtn{
+  position:relative;
+  width:46px; height:46px; flex:none;
+  border-radius:50%;
+  border:2px solid var(--pink-200);
+  background:#fff; color:var(--pink-700);
+  font-size:16px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  transition:.2s;
+}
+.cf-ibtn:hover{ background:var(--pink-100); transform:translateY(-2px); }
+.cf-ibtn.active{ background:var(--pink-500); color:#fff; border-color:var(--pink-500); }
+.cf-ibtn.off{ background:#fff0f0; color:#d93025; border-color:#f6c5c1; }
+.cf-ibtn.danger{ background:#e5484d; color:#fff; border-color:#e5484d; }
+.cf-badge-n{
+  position:absolute; top:-5px; right:-5px;
+  min-width:19px; height:19px; padding:0 5px;
+  border-radius:999px; background:#e5484d; color:#fff;
+  font-size:11px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* meeting */
+.cf-meeting{ max-width:1300px; margin:0 auto; position:relative; }
+.cf-meeting:fullscreen{ background:var(--pink-50); padding:16px; overflow:auto; max-width:none; }
+.cf-head{
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  background:#fff; border:2px solid var(--pink-100);
+  border-radius:18px; padding:10px 18px; margin-bottom:14px;
+  box-shadow:var(--shadow);
+}
+.cf-head h3{ color:var(--pink-700); font-size:17px; }
+.cf-head p{ font-size:12px; color:#a15577; margin-top:2px; }
+.cf-head-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+.cf-stage{ display:flex; gap:14px; align-items:stretch; }
+
+/* posisi & ukuran tile dihitung conference.js (layoutGrid) supaya pas di HP / desktop / saat di-rotate */
+.cf-grid{
+  position:relative;
+  flex:1; min-width:0;
+  height:100%;
+  min-height:200px;
+}
+
+.cf-tile{
+  position:absolute; left:0; top:0; width:100%; height:0;
+  background:#1b0f16;
+  border-radius:18px; overflow:hidden;
+  border:3px solid transparent;
+  box-shadow:var(--shadow);
+  transition:border-color .2s, box-shadow .2s;
+}
+.cf-tile.placed{ transition:border-color .2s, box-shadow .2s, left .28s ease, top .28s ease, width .28s ease, height .28s ease; }
+.cf-tile video{ width:100%; height:100%; object-fit:contain; display:block; background:#1b0f16; }   /* rasio asli (HP portrait / layar lebar), tidak dipotong */
+.cf-tile.speaking{ border-color:var(--pink-400); box-shadow:0 0 0 4px rgba(255,95,162,.25), var(--shadow); }
+.cf-tile.pinned{ border-color:var(--pink-600); }
+.cf-tile:fullscreen{ border-radius:0; }
+.cf-tile:fullscreen video{ object-fit:contain; }
+
+.cf-name{
+  position:absolute; left:10px; bottom:10px; max-width:62%;
+  background:rgba(0,0,0,.55); color:#fff;
+  padding:4px 12px; border-radius:999px;
+  font-size:12px; font-weight:500;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.cf-ind{ position:absolute; right:10px; bottom:10px; display:flex; gap:5px; }
+.cf-badge{
+  width:26px; height:26px; border-radius:50%;
+  background:rgba(0,0,0,.55); color:#fff; font-size:11px;
+  display:flex; align-items:center; justify-content:center;
+}
+.cf-badge.bad{ background:#e5484d; }
+.cf-badge.hand{ background:#f5a623; }
+.cf-tools{ position:absolute; top:10px; right:10px; display:flex; gap:6px; opacity:0; transition:.2s; }
+.cf-tile:hover .cf-tools{ opacity:1; }
+@media(hover:none){ .cf-tools{ opacity:1; } }
+.cf-tbtn{
+  width:30px; height:30px; border-radius:50%; border:0;
+  background:rgba(0,0,0,.55); color:#fff; font-size:12px; cursor:pointer;
+}
+.cf-tbtn:hover{ background:var(--pink-500); }
+.cf-tbtn.dark{ background:#f4dbe7; color:var(--pink-700); }
+.cf-wait{
+  position:absolute; inset:0; z-index:3;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:rgba(255,227,240,.92); color:var(--pink-700);
+  font-size:13px; font-weight:600;
+}
+.cf-wait[hidden], .cf-net[hidden]{ display:none; }
+.cf-net{ position:absolute; top:10px; left:10px; display:flex; align-items:flex-end; gap:2px; height:14px; }
+.cf-net i{ width:4px; border-radius:2px; background:rgba(255,255,255,.35); }
+.cf-net i:nth-child(1){ height:6px; }
+.cf-net i:nth-child(2){ height:10px; }
+.cf-net i:nth-child(3){ height:14px; }
+.cf-net[data-q="1"] i:nth-child(1){ background:#ff6b6b; }
+.cf-net[data-q="2"] i:nth-child(-n+2){ background:#ffc857; }
+.cf-net[data-q="3"] i{ background:#7cffb2; }
+
+/* panel samping */
+.cf-side{
+  width:340px; flex:none;
+  display:none; flex-direction:column;
+  background:#fff; border:2px solid var(--pink-100);
+  border-radius:22px; box-shadow:var(--shadow);
+  overflow:hidden;
+  height:min(620px, calc(100vh - 200px)); min-height:420px;
+}
+.cf-side.open{ display:flex; }
+.cf-tabs{ display:flex; gap:4px; padding:8px; border-bottom:1px solid var(--pink-100); }
+.cf-tab{
+  flex:1; padding:8px 4px; border:0; border-radius:999px; background:none;
+  font-family:inherit; font-size:12px; font-weight:600; color:var(--pink-700); cursor:pointer;
+}
+.cf-tab.active{ background:var(--pink-500); color:#fff; }
+.cf-tab.cf-close{ flex:none; width:34px; }
+.cf-tabpane{ display:none; flex:1; min-height:0; flex-direction:column; }
+.cf-tabpane.active{ display:flex; }
+.cf-chat-list{ flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.cf-msg{
+  align-self:flex-start; max-width:88%;
+  background:var(--pink-50); color:var(--pink-900);
+  border-radius:14px 14px 14px 4px; padding:7px 12px;
+  font-size:13px; line-height:1.4; word-break:break-word;
+}
+.cf-msg .who{ font-size:11px; font-weight:700; color:var(--pink-600); }
+.cf-msg .t{ font-size:10px; font-weight:400; opacity:.7; margin-left:6px; }
+.cf-msg.me{ align-self:flex-end; background:var(--pink-500); color:#fff; border-radius:14px 14px 4px 14px; }
+.cf-msg.me .who{ color:#ffe3f0; }
+.cf-msg.sys{ align-self:center; background:none; color:#a15577; font-size:11px; font-style:italic; text-align:center; }
+.cf-chat-input{ display:flex; gap:8px; padding:10px; border-top:1px solid var(--pink-100); }
+.cf-chat-input .stream-input{ flex:1; max-width:none; min-width:0; }
+.cf-people{ flex:1; overflow-y:auto; padding:10px; display:flex; flex-direction:column; gap:6px; }
+.cf-people-foot{ padding:10px; border-top:1px solid var(--pink-100); text-align:center; }
+.cf-person{ display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:14px; background:var(--pink-50); }
+.cf-avatar{
+  width:34px; height:34px; flex:none; border-radius:50%;
+  background:linear-gradient(135deg, var(--pink-400), var(--pink-600));
+  color:#fff; font-weight:700; font-size:14px;
+  display:flex; align-items:center; justify-content:center;
+}
+.cf-pname{ flex:1; min-width:0; font-size:13px; font-weight:600; display:flex; flex-direction:column; }
+.cf-pname span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cf-pname small{ font-size:10px; color:var(--pink-600); font-weight:500; }
+.cf-pind{ display:flex; gap:6px; font-size:12px; color:var(--pink-700); }
+.cf-pind .bad{ color:#e5484d; }
+.cf-pind .hand{ color:#f5a623; }
+.cf-fx{ flex:1; overflow-y:auto; padding:14px; }
+.cf-fx .booth-controls{ width:100%; }
+
+/* toolbar bawah */
+.cf-toolbar{
+  position:relative; z-index:50; flex:none;
+  width:max-content; max-width:100%;
+  margin:18px auto 0;
+  display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center;
+  padding:10px 16px;
+  background:rgba(255,255,255,.92); backdrop-filter:blur(10px);
+  border:2px solid var(--pink-100); border-radius:999px;
+  box-shadow:var(--shadow);
+}
+.cf-react-wrap{ position:relative; }
+.cf-react-bar{
+  position:absolute; bottom:58px; left:50%; transform:translateX(-50%);
+  display:none; gap:2px;
+  background:#fff; border:2px solid var(--pink-100); border-radius:999px;
+  padding:6px 10px; box-shadow:var(--shadow);
+}
+.cf-react-bar.show{ display:flex; }
+.cf-react-bar button{ background:none; border:0; font-size:24px; cursor:pointer; transition:transform .15s; }
+.cf-react-bar button:hover{ transform:scale(1.3); }
+
+/* emoji reaksi melayang */
+.cf-float{
+  position:fixed; bottom:100px; z-index:300;
+  display:flex; flex-direction:column; align-items:center;
+  pointer-events:none;
+  animation:cfFloat 2.5s ease-out forwards;
+}
+.cf-float span{ font-size:42px; }
+.cf-float small{
+  font-size:11px; font-weight:600; color:#fff;
+  background:rgba(0,0,0,.5); padding:2px 8px; border-radius:999px; margin-top:2px;
+}
+@keyframes cfFloat{
+  0%{ opacity:0; transform:translateY(0) scale(.6); }
+  15%{ opacity:1; transform:translateY(-30px) scale(1.1); }
+  100%{ opacity:0; transform:translateY(-280px) scale(1); }
+}
+
+@media(max-width:900px){
+  .cf-stage{ flex-direction:column; }
+  .cf-side{
+    position:fixed; left:0; right:0; bottom:0; z-index:150;
+    width:auto; height:72vh; height:72dvh;
+    border-radius:22px 22px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+}
+/* HP landscape: panel samping muncul dari kanan, bukan menutupi video dari bawah */
+@media(max-width:900px) and (orientation:landscape){
+  .cf-side{
+    left:auto; top:0; bottom:0; right:0;
+    width:min(340px, 60vw); height:auto; min-height:0;
+    border-radius:22px 0 0 22px;
+  }
+}
+@media(max-width:560px){
+  .cf-ibtn{ width:42px; height:42px; font-size:15px; }
+  .cf-toolbar{ gap:8px; padding:8px 12px; border-radius:26px; }
+  .cf-head-actions .btn{ padding:7px 12px; }
+}
+
+/* =====================================================
+   MODE ROOM: judul "conference", navbar, slider & footer disembunyikan, fokus ke room
+   ===================================================== */
+body.in-room{ overflow:hidden; }
+body.in-room nav,
+body.in-room .hero,
+body.in-room .switch-wrap,
+body.in-room footer,
+body.in-room #conference .section-title,
+body.in-room #conference .section-sub,
+body.in-room #conference .cf-status{ display:none; }
+body.in-room #conference{ padding:0; }
+body.in-room .cf-meeting{
+  max-width:none; margin:0;
+  height:100vh; height:100dvh;
+  display:flex; flex-direction:column;
+  padding:max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background:linear-gradient(180deg, var(--pink-50), #fff);
+}
+body.in-room .cf-meeting:fullscreen{ height:100%; overflow:hidden; padding:10px; }
+body.in-room .cf-head{ flex:none; margin-bottom:10px; }
+body.in-room .cf-stage{ flex:1; min-height:0; }
+body.in-room .cf-toolbar{ margin:10px auto 0; }
+
+/* HP: label tombol header disembunyikan (tinggal ikon), toolbar rapat */
+@media(max-width:560px){
+  .cf-head{ padding:8px 12px; border-radius:16px; }
+  .cf-head h3{ font-size:15px; }
+  .cf-head-actions{ gap:6px; }
+  .cf-head-actions .btn .lbl, .cf-head-actions .btn .txt{ display:none; }
+  .cf-head-actions .btn{ padding:8px 12px; }
+  .cf-tile{ border-radius:14px; border-width:2px; }
+  .cf-name{ font-size:11px; padding:3px 10px; }
+  .cf-toolbar{ gap:6px; padding:8px 10px; }
+}
+/* HP landscape / layar pendek: header & toolbar dipadatkan supaya video dapat tempat */
+@media(max-height:480px){
+  body.in-room .cf-meeting{ padding:6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
+  body.in-room .cf-head{ padding:4px 12px; margin-bottom:6px; }
+  .cf-head p{ display:none; }
+  .cf-head h3{ font-size:14px; }
+  .cf-head-actions .btn .lbl, .cf-head-actions .btn .txt{ display:none; }
+  .cf-head-actions .btn{ padding:6px 10px; }
+  body.in-room .cf-toolbar{ margin-top:6px; padding:4px 10px; }
+  .cf-ibtn{ width:36px; height:36px; font-size:14px; }
+}
+
+/* =====================================================
+   POP UP di atas room: join / leave + permintaan untuk host
+   ===================================================== */
+.cf-toasts{
+  position:fixed; z-index:500;
+  top:max(12px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  width:min(92vw, 420px);
+  display:flex; flex-direction:column; gap:8px;
+  pointer-events:none;
+}
+.cf-toast{
+  pointer-events:auto;
+  display:flex; align-items:center; gap:10px;
+  background:rgba(255,255,255,.96); color:var(--pink-900);
+  border:2px solid var(--pink-100); border-radius:16px;
+  padding:10px 16px; font-size:13px; font-weight:500;
+  box-shadow:0 10px 30px rgba(230,64,138,.25);
+  backdrop-filter:blur(8px);
+  animation:toastIn .35s cubic-bezier(.2,.9,.3,1.2) both;
+}
+.cf-toast i{ color:var(--pink-600); font-size:15px; flex:none; }
+.cf-toast.join i{ color:#0f9d58; }
+.cf-toast.leave i{ color:#a15577; }
+.cf-toast.warn{ border-color:#f3d19e; }
+.cf-toast.warn i{ color:#b3690c; }
+.cf-toast.on i{ color:#0f9d58; }
+.cf-toast.out{ animation:toastOut .3s ease both; }
+.cf-toast.req{ flex-direction:column; align-items:stretch; gap:10px; padding:12px 16px; border-color:var(--pink-300); }
+.cf-req-text{ display:flex; align-items:center; gap:10px; font-weight:600; }
+.cf-req-actions{ display:flex; gap:8px; justify-content:flex-end; }
+@keyframes toastIn{ from{ opacity:0; transform:translateY(-14px) scale(.95); } to{ opacity:1; transform:none; } }
+@keyframes toastOut{ to{ opacity:0; transform:translateY(-10px) scale(.95); } }
+
+/* layar menunggu (peserta menunggu host menerima / mengizinkan) */
+.cf-hold{
+  position:fixed; inset:0; z-index:450;
+  display:flex; align-items:center; justify-content:center;
+  padding:20px;
+  background:rgba(255,240,246,.72);
+  backdrop-filter:blur(8px);
+  animation:paneIn .3s ease both;
+}
+.cf-hold-card{
+  width:min(100%, 340px);
+  text-align:center;
+  background:#fff; border-radius:24px;
+  padding:26px 24px 22px;
+  box-shadow:var(--shadow);
+  border:2px solid var(--pink-100);
+}
+.cf-hold-ic{
+  width:60px; height:60px; margin:0 auto 12px;
+  border-radius:50%;
+  background:linear-gradient(135deg, var(--pink-400), var(--pink-600));
+  color:#fff; font-size:24px;
+  display:flex; align-items:center; justify-content:center;
+}
+.cf-hold-ic.done{ background:linear-gradient(135deg, #3ccf8e, #0f9d58); }
+.cf-hold-ic.warn{ background:linear-gradient(135deg, #ff7a7f, #e5484d); }
+.cf-hold-actions .btn.cf-danger{ background:#e5484d; border-color:#e5484d; color:#fff; }
+.cf-hold-card h4{ color:var(--pink-700); font-size:18px; margin-bottom:6px; }
+.cf-hold-card p{ color:#a15577; font-size:13px; line-height:1.55; margin-bottom:16px; }
+.cf-hold-actions{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.cf-hold-actions .btn{ padding:10px 22px; font-size:13px; }
+
+/* =====================================================
+   KUNCI PINDAH TAB SELAMA SESI BERJALAN
+   ===================================================== */
+.section-switch button.is-locked{ opacity:.45; cursor:not-allowed; }
+.pane-toast{
+  position:fixed; z-index:600;
+  left:50%; top:max(76px, calc(env(safe-area-inset-top) + 64px));
+  transform:translate(-50%, -12px);
+  background:var(--pink-700); color:#fff;
+  padding:10px 20px; border-radius:999px;
+  font-size:13px; font-weight:600;
+  box-shadow:var(--shadow);
+  opacity:0; pointer-events:none;
+  transition:opacity .25s, transform .25s;
+  max-width:92vw; text-align:center;
+}
+.pane-toast.show{ opacity:1; transform:translate(-50%, 0); }

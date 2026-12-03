@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>blush live | your camera roll’s new favorite place ♡</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
@@ -19,6 +19,7 @@
     <li><a href="#home">home</a></li>
     <li><a href="#booth">booth</a></li>
     <li><a href="#stream">stream</a></li>
+    <li><a href="#conference">conference</a></li>
   </ul>
   <button 
     class="nav-toggle" 
@@ -58,6 +59,7 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
     <span class="switch-pill"></span>
     <button type="button" class="active" data-pane="booth" role="tab"><i class="fa-solid fa-camera-retro"></i> Booth</button>
     <button type="button" data-pane="stream" role="tab"><i class="fa-solid fa-tower-broadcast"></i> Stream</button>
+    <button type="button" data-pane="conference" role="tab"><i class="fa-solid fa-users-viewfinder"></i> Conference</button>
   </div>
 </div>
 
@@ -80,7 +82,7 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
   <div class="booth-wrap">
     <div class="cam-column" id="camColumn">
 
-      <div class="cam-box" id="camBox">
+      <div class="cam-box idle" id="camBox">
         <video id="video" 
             autoplay playsinline muted>
         </video>
@@ -231,6 +233,11 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
               <p id="stCamLine" class="status-line off"><i class="fa-solid fa-camera"></i> <span class="txt">Camera not connected yet</span></p>
               <p id="stMicLine" class="status-line off"><i class="fa-solid fa-microphone"></i> <span class="txt">Microphone not connected yet</span></p>
             </div>
+            <div class="chat-overlay" id="stChatOverlay" style="display:none;"><div class="chat-list" id="stChatList"></div></div>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" class="stream-input" id="stChatInput" placeholder="reply to your viewers…" maxlength="200" autocomplete="off" disabled>
+            <button type="button" class="btn" id="stChatSend" disabled><i class="fa-solid fa-paper-plane"></i> Send</button>
           </div>
 
           <div id="stFrameBlock" style="width:100%;">
@@ -303,9 +310,22 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
       </div>
     </div>
 
-    <div class="stream-panel" id="stViewerPanel" style="display:none;">
-      <div class="stream-box">
+  <div class="stream-panel" id="stViewerPanel" style="display:none;">
+      <div class="stream-box" id="stViewerBox">
         <video id="stRemoteVideo" autoplay playsinline muted controls></video>
+        <div class="chat-overlay viewer" id="stVChatOverlay" style="display:none;"><div class="chat-list" id="stVChatList"></div></div>
+        <div class="end-overlay" id="stEndOverlay" hidden>
+          <div class="end-card">
+            <div class="end-icon"><i class="fa-solid fa-heart-crack"></i></div>
+            <h3>live has ended</h3>
+            <p id="stEndText">thanks for watching ♡</p>
+            <button type="button" class="btn" id="stEndClose"><i class="fa-solid fa-arrow-left"></i> Back</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-row" id="stVChatRow">
+        <input type="text" class="stream-input" id="stVChatInput" placeholder="join a stream to comment…" maxlength="200" autocomplete="off" disabled>
+        <button type="button" class="btn" id="stVChatSend" disabled><i class="fa-solid fa-paper-plane"></i> Send</button>
       </div>
       <div class="stream-actions">
         <input type="text" class="stream-input" id="stNameInput" placeholder="your name" maxlength="24" autocomplete="off">
@@ -319,25 +339,194 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
   </div>
 </section>
 
+<section id="conference">
+  <h2 class="section-title">conference</h2>
+  <p class="section-sub">video call with up to 8 people — everyone sees &amp; hears everyone. create a room, share the token, and glow together ♡</p>
+
+  <!-- ===== LOBBY ===== -->
+  <div class="cf-lobby" id="cfLobby">
+    <div class="cf-lobby-main">
+      <div class="cf-preview idle" id="cfPreviewBox">
+        <video id="cfPreviewVideo" autoplay playsinline muted></video>
+        <div class="status-overlay" id="cfStatusOverlay">
+          <p id="cfCamLine" class="status-line off"><i class="fa-solid fa-camera"></i> <span class="txt">Camera not connected yet</span></p>
+          <p id="cfMicLine" class="status-line off"><i class="fa-solid fa-microphone"></i> <span class="txt">Microphone not connected yet</span></p>
+        </div>
+        <div class="cf-level"><span id="cfLevelBar"></span></div>
+      </div>
+
+      <div class="cf-lobby-actions">
+        <button type="button" class="btn" id="cfOpenCamBtn"><i class="fa-solid fa-video"></i> Turn On Camera</button>
+        <button type="button" class="cf-ibtn" id="cfLobbyCamBtn" style="display:none;"><i class="fa-solid fa-video"></i></button>
+        <button type="button" class="cf-ibtn" id="cfLobbyMicBtn" style="display:none;"><i class="fa-solid fa-microphone"></i></button>
+      </div>
+
+      <div class="cf-form">
+        <input type="text" class="stream-input" id="cfName" placeholder="your name" maxlength="30" autocomplete="off">
+        <input type="text" class="stream-input" id="cfToken" placeholder="room token" maxlength="32" autocomplete="off">
+      </div>
+      <div class="stream-actions">
+        <button type="button" class="btn" id="cfCreateBtn"><i class="fa-solid fa-plus"></i> Create Room</button>
+        <button type="button" class="btn outline" id="cfJoinBtn"><i class="fa-solid fa-right-to-bracket"></i> Join Room</button>
+      </div>
+      <p class="stream-status" id="cfLobbyStatus">turn on your camera to preview, then create a room or join one with a token.</p>
+    </div>
+
+    <div id="cfControlsHome">
+      <div class="booth-controls cf-controls" id="cfControls">
+        <h3>Filters</h3>
+        <div class="filter-row" id="cfFilterRow"></div>
+
+        <h3>Adjust</h3>
+        <label class="cf-range"><span>Brightness</span><input type="range" id="cfBright" min="60" max="150" value="100"></label>
+        <label class="cf-range"><span>Contrast</span><input type="range" id="cfContrast" min="60" max="150" value="100"></label>
+        <label class="cf-range"><span>Saturation</span><input type="range" id="cfSat" min="0" max="200" value="100"></label>
+        <button type="button" class="btn outline cf-mini" id="cfAdjReset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+
+        <h3>Overlay</h3>
+        <div class="filter-row" id="cfOverlayRow"></div>
+
+        <h3>Mirror my view</h3>
+        <div class="filter-row" id="cfMirrorRow"></div>
+
+        <h3>Voice Effect <span class="tiny">(optional)</span></h3>
+        <select id="cfFxSelect" class="effect-select">
+          <option value="none">Original Voice</option>
+          <option value="robot">Robot</option>
+          <option value="echo">Echo</option>
+          <option value="deep">Deep</option>
+          <option value="radio">Radio</option>
+        </select>
+
+        <h3>Video Quality</h3>
+        <div class="filter-row" id="cfQualityRow"></div>
+
+        <h3>Devices</h3>
+        <select id="cfCamSelect" class="effect-select"><option value="">Camera</option></select>
+        <select id="cfMicSelect" class="effect-select"><option value="">Microphone</option></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MEETING ===== -->
+  <div class="cf-meeting" id="cfMeeting" hidden>
+    <div class="cf-toasts" id="cfToasts" aria-live="polite"></div>
+    <div class="cf-head">
+      <div class="cf-head-info">
+        <h3><i class="fa-solid fa-video"></i> Room <span id="cfRoomName"></span></h3>
+        <p><span id="cfCount">1 person</span> · <i class="fa-regular fa-clock"></i> <span id="cfTimer">00:00</span></p>
+      </div>
+      <div class="cf-head-actions">
+        <button type="button" class="btn outline cf-mini" id="cfCopyToken"><i class="fa-solid fa-copy"></i> <span class="lbl">Copy token</span></button>
+        <button type="button" class="btn outline cf-mini" id="cfCopyLink"><i class="fa-solid fa-link"></i> <span class="lbl">Invite link</span></button>
+        <button type="button" class="btn outline cf-mini" id="cfLayoutBtn"><i class="fa-solid fa-table-cells-large"></i> <span class="txt">Grid</span></button>
+        <button type="button" class="btn outline cf-mini" id="cfFullBtn" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
+      </div>
+    </div>
+
+    <div class="cf-stage">
+      <div class="cf-grid" id="cfGrid" data-count="1" data-layout="grid"></div>
+
+      <aside class="cf-side" id="cfSide">
+        <div class="cf-tabs">
+          <button type="button" class="cf-tab active" data-tab="chat"><i class="fa-solid fa-comments"></i> Chat</button>
+          <button type="button" class="cf-tab" data-tab="people"><i class="fa-solid fa-users"></i> People</button>
+          <button type="button" class="cf-tab" data-tab="fx"><i class="fa-solid fa-wand-magic-sparkles"></i> Effects</button>
+          <button type="button" class="cf-tab cf-close" data-close title="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="cf-tabpane active" data-pane="chat">
+          <div class="cf-chat-list" id="cfChatList"></div>
+          <div class="cf-chat-input">
+            <input type="text" class="stream-input" id="cfChatInput" placeholder="message everyone…" maxlength="400" autocomplete="off">
+            <button type="button" class="btn cf-mini" id="cfChatSend"><i class="fa-solid fa-paper-plane"></i></button>
+          </div>
+        </div>
+        <div class="cf-tabpane" data-pane="people">
+          <div class="cf-people" id="cfPeople"></div>
+          <div class="cf-people-foot">
+            <button type="button" class="btn outline cf-mini" id="cfMuteAll" style="display:none;"><i class="fa-solid fa-microphone-slash"></i> Mute everyone</button>
+          </div>
+        </div>
+        <div class="cf-tabpane" data-pane="fx">
+          <div class="cf-fx" id="cfFxHost"></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="cf-toolbar">
+      <button type="button" class="cf-ibtn" id="cfMicBtn" title="Mute (M)"><i class="fa-solid fa-microphone"></i></button>
+      <button type="button" class="cf-ibtn" id="cfCamBtn" title="Turn camera off (V)"><i class="fa-solid fa-video"></i></button>
+      <button type="button" class="cf-ibtn" id="cfShareBtn" title="Share screen"><i class="fa-solid fa-display"></i></button>
+      <button type="button" class="cf-ibtn" id="cfHandBtn" title="Raise hand (H)"><i class="fa-solid fa-hand"></i></button>
+      <div class="cf-react-wrap">
+        <button type="button" class="cf-ibtn" id="cfReactBtn" title="Reactions"><i class="fa-solid fa-face-smile"></i></button>
+        <div class="cf-react-bar" id="cfReactBar"></div>
+      </div>
+      <button type="button" class="cf-ibtn" id="cfFxBtn" title="Effects (E)"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
+      <button type="button" class="cf-ibtn" id="cfChatBtn" title="Chat (C)"><i class="fa-solid fa-comments"></i><span class="cf-badge-n" id="cfChatBadge" style="display:none;">0</span></button>
+      <button type="button" class="cf-ibtn" id="cfPeopleBtn" title="People (P)"><i class="fa-solid fa-users"></i></button>
+      <button type="button" class="cf-ibtn danger" id="cfLeaveBtn" title="Leave room"><i class="fa-solid fa-phone-slash"></i></button>
+    </div>
+  </div>
+
+  <p class="stream-status cf-status" id="cfStatus">create a room or join one with a token — up to 8 people.</p>
+</section>
+
 </div><!-- /.panes (EDIT 2) -->
+
+<div class="pane-toast" id="paneToast" role="status"></div>
 
 <footer>
   blush live — made with love <i class="fa-solid fa-heart"></i>
 </footer>
 
+<script>
+// ===== Registry sesi: tiap modul (booth / stream / conference) mendaftar di sini =====
+// busy()    -> true kalau sesi sudah MULAI (rekam / live / ada di room) -> tidak boleh pindah tab
+// release() -> dipanggil waktu pindah tab saat belum mulai (matikan kamera preview)
+window.BlushSession = (function(){
+  const mods = {};
+  return {
+    register(name, api){ mods[name] = api; },
+    busyPane(){ return Object.keys(mods).find(k => { try{ return !!mods[k].busy(); }catch(e){ return false; } }) || null; },
+    label(name){ return (mods[name] && mods[name].label) || name; },
+    release(name){ try{ if(mods[name] && mods[name].release) mods[name].release(); }catch(e){ console.warn(e); } }
+  };
+})();
+</script>
 <script src="script.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="stream.js"></script>
+<script src="conference.js"></script>
 
 <!-- EDIT 4: script slider -->
 <script>
-// ===== Slider Booth / Stream: yang kebuka cuma satu section =====
+// ===== Slider Booth / Stream / Conference: yang kebuka cuma satu section =====
+// Kalau satu sesi sudah mulai (rekam, capture, live, nonton, atau ada di room),
+// section lain terkunci sampai sesi itu selesai.
 (function(){
   const sw = document.getElementById('sectionSwitch');
-  const panes = { booth: document.getElementById('booth'), stream: document.getElementById('stream') };
+  const panes = { booth: document.getElementById('booth'), stream: document.getElementById('stream'), conference: document.getElementById('conference') };
+  const toastEl = document.getElementById('paneToast');
+  let current = null, toastTimer = null;
+
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  }
 
   function openPane(name, scroll){
     if(!panes[name]) name = 'booth';
+    const busy = window.BlushSession.busyPane();
+    if(busy && busy !== name){
+      toast('finish your ' + window.BlushSession.label(busy) + ' session first ♡');
+      try{ history.replaceState(null, '', '#' + busy); }catch(e){}
+      return false;
+    }
+    if(current && current !== name) window.BlushSession.release(current);   // belum mulai -> kamera preview dimatikan
+    current = name;
     Object.keys(panes).forEach(k => {
       const el = panes[k];
       const on = k === name;
@@ -348,12 +537,13 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
     sw.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.pane === name));
     try{ history.replaceState(null, '', '#' + name); }catch(e){}
     if(scroll) sw.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
   }
 
   sw.querySelectorAll('button').forEach(b => b.addEventListener('click', () => openPane(b.dataset.pane, false)));
 
-  // link nav / tombol "enter the booth" yang menuju #booth atau #stream
-  document.querySelectorAll('a[href="#booth"], a[href="#stream"]').forEach(a => {
+  // link nav / tombol "enter the booth" yang menuju #booth, #stream atau #conference
+  document.querySelectorAll('a[href="#booth"], a[href="#stream"], a[href="#conference"]').forEach(a => {
     a.addEventListener('click', e => {
       e.preventDefault();
       openPane(a.getAttribute('href').slice(1), true);
@@ -362,10 +552,19 @@ make a lil’ video with your voice or pose for a photostrip or your audio even 
 
   window.addEventListener('hashchange', () => {
     const h = location.hash.slice(1);
-    if(panes[h]) openPane(h, false);
+    if(panes[h] && h !== current) openPane(h, false);
   });
 
-  openPane(location.hash === '#stream' ? 'stream' : 'booth', false);
+  // tab lain tampil redup selama ada sesi yang berjalan
+  setInterval(() => {
+    const busy = window.BlushSession.busyPane();
+    sw.classList.toggle('session-locked', !!busy);
+    sw.querySelectorAll('button').forEach(b => b.classList.toggle('is-locked', !!busy && b.dataset.pane !== busy));
+  }, 300);
+
+  const h0 = location.hash.slice(1);
+  const invited = new URLSearchParams(location.search).get('room');
+  openPane(panes[h0] ? h0 : (invited ? 'conference' : 'booth'), false);
 })();
 </script>
 </body>

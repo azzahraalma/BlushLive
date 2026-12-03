@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "mkdir -p dist && cp index.html script.js stream.js style.css dist/",
+  "buildCommand": "mkdir -p dist && cp index.html script.js stream.js conference.js style.css dist/",
   "outputDirectory": "dist",
   "installCommand": "echo skip"
 }

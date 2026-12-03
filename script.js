@@ -47,7 +47,7 @@ let mediaRecorder = null, recChunks = [], recBlobUrl = null;
 let renderActive = false;
 let renderCanvas = document.createElement('canvas');
 
-let recAnalyser = null, recDataArray = null, recVizActive = false;
+let recAnalyser = null, recDataArray = null, recVizActive = false, recSrcNode = null;
 let recTimerInterval = null, recStartTime = 0;
 let statusHideTimer = null;
 
@@ -149,19 +149,23 @@ function switchMode(mode){
   modeTabPhoto.classList.toggle('active', mode === 'photo');
   voiceEffectBlock.style.display = (mode === 'video') ? 'block' : 'none';
   layoutBlock.style.display = (mode === 'photo') ? 'block' : 'none';
-  micStatusText.style.display = (mode === 'video') ? 'flex' : 'none';
   if(mode === 'photo') renderLayoutPreview();
   setUIState(uiState);
 }
 modeTabVideo.onclick = () => switchMode('video');
 modeTabPhoto.onclick = () => switchMode('photo');
 
-function showStatusOverlay(temporary){
+function showStatusOverlay(hideMs){
   statusOverlay.classList.remove('hide');
   clearTimeout(statusHideTimer);
-  if(temporary){
-    statusHideTimer = setTimeout(()=> statusOverlay.classList.add('hide'), 3500);
+  if(hideMs){
+    statusHideTimer = setTimeout(()=> statusOverlay.classList.add('hide'), hideMs);
   }
+}
+
+function setBoxState(state){
+  camBox.classList.toggle('idle', state === 'idle');
+  camBox.classList.toggle('denied', state === 'denied');
 }
 
 function pickMime(list){
@@ -294,7 +298,8 @@ async function startCamera(){
       micStatusText.classList.remove('off','warn'); micStatusText.classList.add('on');
     }
 
-    showStatusOverlay(true);
+    setBoxState('live');
+    showStatusOverlay(6000);
     setUIState('ready');
 
     startPreviewVisualizer();
@@ -308,14 +313,48 @@ async function startCamera(){
     }, 2500);
 
     return true;
-  }catch(err){
-    setText(camStatusText, 'Camera error: ' + err.message);
-    camStatusText.classList.remove('on'); camStatusText.classList.add('warn');
-    showStatusOverlay(false);
+    }catch(err){
+    setBoxState('denied');
+    setText(camStatusText, 'Camera access blocked or not found');
+    camStatusText.classList.remove('on','off'); camStatusText.classList.add('warn');
+    setText(micStatusText, 'Microphone access blocked or not found');
+    micStatusText.classList.remove('on','off'); micStatusText.classList.add('warn');
+    showStatusOverlay(0);
     return false;
   }
 }
 openCamBtn.onclick = startCamera;
+
+// Matikan kamera + mic lagi (dipakai waktu pindah tab sebelum sesi dimulai) -> kembali ke kotak pink
+function stopCamera(){
+  stopPreviewVisualizer();
+  if(recSrcNode){ try{ recSrcNode.disconnect(); }catch(e){} recSrcNode = null; }
+  if(mainStream){ mainStream.getTracks().forEach(t => t.stop()); mainStream = null; }
+  video.srcObject = null;
+  cameraReady = false;
+  isMuted = false;
+  const icon = muteBtn.querySelector('i');
+  if(icon) icon.className = 'fa-solid fa-microphone';
+  setText(muteBtn, 'Mute');
+  muteBtn.classList.remove('active');
+  setText(camStatusText, 'Camera not connected yet');
+  camStatusText.classList.remove('on','warn'); camStatusText.classList.add('off');
+  setText(micStatusText, 'Microphone not connected yet');
+  micStatusText.classList.remove('on','warn'); micStatusText.classList.add('off');
+  setBoxState('idle');
+  showStatusOverlay(0);
+  setUIState('idle');
+}
+
+// Sesi booth dianggap "mulai" saat merekam / capture / hasil belum di-retake.
+// Kalau cuma kamera preview yang nyala, pindah tab otomatis mematikan kameranya.
+if(window.BlushSession){
+  window.BlushSession.register('booth', {
+    label: 'booth',
+    busy: () => uiState === 'recording' || uiState === 'capturing' || uiState === 'result',
+    release: () => { if(cameraReady) stopCamera(); }
+  });
+}
 
 muteBtn.onclick = ()=>{
   if(!mainStream) return;
@@ -401,6 +440,7 @@ function startPreviewVisualizer(){
   if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
   const track = mainStream.getAudioTracks()[0];
   const src = audioCtx.createMediaStreamSource(new MediaStream([track]));
+  recSrcNode = src;
   recAnalyser = audioCtx.createAnalyser();
   recAnalyser.fftSize = 2048;
   recDataArray = new Uint8Array(recAnalyser.frequencyBinCount);
@@ -639,4 +679,5 @@ document.querySelectorAll('.nav-links a').forEach(a=>{
 
 switchMode('video');
 setUIState('idle');
-showStatusOverlay(true);
+setBoxState('idle');
+showStatusOverlay(0);

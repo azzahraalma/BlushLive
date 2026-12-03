@@ -61,6 +61,12 @@ const stViewerStatus = document.getElementById('stViewerStatus');
 const stSrcFile = document.getElementById('stSrcFile');
 const stSrcScreen = document.getElementById('stSrcScreen');
 const stShareHint = document.getElementById('stShareHint');
+
+// ----- chat (komentar live) -----
+const chatBc = { overlay: document.getElementById('stChatOverlay'), list: document.getElementById('stChatList'),
+                 input: document.getElementById('stChatInput'), send: document.getElementById('stChatSend') };
+const chatVw = { overlay: document.getElementById('stVChatOverlay'), list: document.getElementById('stVChatList'),
+                 input: document.getElementById('stVChatInput'), send: document.getElementById('stVChatSend') };
 const stSourceRow = document.getElementById('stSourceRow');
 const stFileBlock = document.getElementById('stFileBlock');
 const stFileInput = document.getElementById('stFileInput');
@@ -82,6 +88,12 @@ const stStatusOverlay = document.getElementById('stStatusOverlay');
 const stCamLine = document.getElementById('stCamLine');
 const stMicLine = document.getElementById('stMicLine');
 const stNameInput = document.getElementById('stNameInput');
+
+const stViewerBox = document.getElementById('stViewerBox');
+const stEndOverlay = document.getElementById('stEndOverlay');
+const stEndText = document.getElementById('stEndText');
+const stEndClose = document.getElementById('stEndClose');
+const stVChatRow = document.getElementById('stVChatRow');
 
 const TOKEN_PLACEHOLDER = '— — — —';
 
@@ -146,6 +158,7 @@ function createPeerSignaling(){
   const conns = {};            // peerId -> DataConnection
   let peer = null;
   let role = null;             // 'broadcaster' | 'viewer'
+  let history = [];            // (broadcaster) 100 komentar terakhir untuk viewer yang baru masuk
 
   const clean = obj => JSON.parse(JSON.stringify(obj));
   const fire = (ev, data) => (handlers[ev] || []).slice().forEach(fn => fn(data));
@@ -156,6 +169,24 @@ function createPeerSignaling(){
     if(m.t === 'answer') fire('answer', { sdp: m.sdp, viewerId: from });
     if(m.t === 'ice')    fire('ice-candidate', { candidate: m.candidate, senderId: from });
     if(m.t === 'bye')    fire('stream-ended', {});
+    // chat: viewer -> broadcaster -> disebar ke semua viewer (nama diambil dari metadata koneksi, bukan dari pesan)
+    if(m.t === 'chat' && role === 'broadcaster'){
+      const c = conns[from];
+      const name = String((c && c.metadata && c.metadata.name) || 'viewer').slice(0, 24);
+      relayChat({ name, text: m.text, host: false });
+    }
+    if(m.t === 'chat' && role === 'viewer' && m.msg) fire('chat-message', m.msg);
+    if(m.t === 'history' && role === 'viewer') fire('chat-history', { messages: m.messages || [] });
+  }
+
+  function relayChat(msg){
+    const text = String(msg.text || '').trim().slice(0, 200);
+    if(!text) return;
+    const out = { name: String(msg.name || 'viewer').slice(0, 24), text, host: !!msg.host };
+    history.push(out);
+    if(history.length > 100) history.shift();
+    Object.values(conns).forEach(c => { try{ if(c.open) c.send({ t: 'chat', msg: out }); }catch(e){} });
+    fire('chat-message', out);
   }
 
   function trackConn(conn){
@@ -196,12 +227,14 @@ function createPeerSignaling(){
       if(ev === 'join-room'){
         closeAll();
         role = 'broadcaster';
+        history = [];
         peer = new Peer('blush-' + payload, { config: ICE_CONFIG });
         peer.on('open', id => { api.id = id; console.log('[stream] broadcaster ready:', id); fire('signal-ready', {}); });
         peer.on('connection', conn => {
           trackConn(conn);
           conn.on('open', () => {
             conns[conn.peer] = conn;
+            try{ conn.send({ t: 'history', messages: history }); }catch(e){}
             fire('viewer-joined', { viewerId: conn.peer, name: (conn.metadata && conn.metadata.name) || '' });
           });
         });
@@ -237,6 +270,14 @@ function createPeerSignaling(){
           }
           onPeerError(err);
         });
+      }
+      else if(ev === 'chat-message'){
+        const text = String((payload && payload.text) || '').trim().slice(0, 200);
+        if(!text) return api;
+        if(role === 'broadcaster') relayChat({ name: 'host', text, host: true });
+        else if(role === 'viewer'){
+          Object.values(conns).forEach(c => { try{ if(c.open) c.send({ t: 'chat', text }); }catch(e){} });
+        }
       }
       else if(ev === 'offer' || ev === 'answer'){
         const c = conns[payload.target];
@@ -328,6 +369,63 @@ function switchStreamTab(which){
 
 function lockTabs(){
   streamTabs.classList.toggle('locked', !!(bc || vw));
+}
+
+// ===== CHAT =====
+// Komentar tidak hilang sendiri: tetap di daftar dan bisa di-scroll.
+// Semua isi ditulis lewat textContent (bukan innerHTML) supaya aman dari injeksi HTML.
+function chatAdd(ui, msg){
+  if(!msg || !ui.list) return;
+  const list = ui.list;
+  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  const el = document.createElement('div');
+  el.className = 'chat-msg' + (msg.system ? ' system' : '') + (msg.host ? ' host' : '');
+  if(msg.system){
+    el.textContent = String(msg.text || '');
+  }else{
+    const name = String(msg.name || 'viewer').slice(0, 24);
+    el.dataset.name = name;
+    const n = document.createElement('span');
+    n.className = 'chat-name';
+    n.textContent = name;
+    const t = document.createElement('span');
+    t.className = 'chat-text';
+    t.textContent = String(msg.text || '').slice(0, 200);
+    el.appendChild(n);
+    el.appendChild(t);
+  }
+  list.appendChild(el);
+  while(list.children.length > 300) list.removeChild(list.firstChild);
+  if(ui.overlay) ui.overlay.style.display = '';
+  if(atBottom) list.scrollTop = list.scrollHeight;
+}
+function chatReset(ui, enabled, placeholder){
+  if(ui.list) ui.list.textContent = '';
+  if(ui.overlay) ui.overlay.style.display = 'none';
+  chatEnable(ui, enabled, placeholder);
+}
+function chatEnable(ui, enabled, placeholder){
+  ui.input.disabled = !enabled;
+  ui.send.disabled = !enabled;
+  if(placeholder) ui.input.placeholder = placeholder;
+  if(!enabled) ui.input.value = '';
+}
+function chatSend(ui, roomId){
+  const text = ui.input.value.trim().slice(0, 200);
+  if(!text || !socket || !roomId) return;
+  socket.emit('chat-message', { roomId, text });
+  ui.input.value = '';
+  ui.input.focus();
+}
+// klik komentar -> isi kolom balasan dengan @nama
+function chatBindReply(ui){
+  if(!ui.list) return;   // kalau elemennya tidak ada, jangan sampai menghentikan script (tombol lain ikut mati)
+  ui.list.addEventListener('click', e => {
+    const m = e.target.closest('.chat-msg');
+    if(!m || !m.dataset.name || ui.input.disabled) return;
+    ui.input.value = '@' + m.dataset.name + ' ';
+    ui.input.focus();
+  });
 }
 
 // ===== MEDIA SOURCE =====
@@ -827,6 +925,7 @@ async function startBroadcast(){
   const onViewerJoined = async ({ viewerId, name }) => {
     console.log(`Viewer ${viewerId} joined, creating connection...`);
     names[viewerId] = String(name || '').slice(0, 24);
+    chatAdd(chatBc, { system: true, text: (names[viewerId] || 'someone') + ' joined stream' });
     if(peerConnections[viewerId]){ try{ peerConnections[viewerId].close(); }catch(e){} }
     const pc = new RTCPeerConnection(ICE_CONFIG);
     peerConnections[viewerId] = pc;
@@ -873,6 +972,9 @@ async function startBroadcast(){
     if(pc) addCandidate(pc, candidate);
   };
 
+  // komentar masuk (dari viewer / balasan host sendiri)
+  const onChat = msg => chatAdd(chatBc, msg);
+
   const onSignalReady = () => { signalReady = true; stToken.textContent = roomId; updateViewerCount(); };
   const onSignalError = ({ message }) => setStatus(stBroadcastStatus, message, 'warn');
 
@@ -881,9 +983,11 @@ async function startBroadcast(){
   s.on('ice-candidate', onIce);
   s.on('signal-ready', onSignalReady);
   s.on('signal-error', onSignalError);
+  s.on('chat-message', onChat);
   s.emit('join-room', roomId);
 
-  bc = { roomId, localStream, source, peerConnections, onViewerJoined, onAnswer, onIce, onSignalReady, onSignalError };
+  bc = { roomId, localStream, source, peerConnections, onViewerJoined, onAnswer, onIce, onSignalReady, onSignalError, onChat };
+  chatReset(chatBc, true, 'reply to your viewers…');
 
   setBoxState('live');
   hideOverlay();
@@ -918,12 +1022,14 @@ function stopBroadcast(message){
     s.off('ice-candidate', bc.onIce);
     s.off('signal-ready', bc.onSignalReady);
     s.off('signal-error', bc.onSignalError);
+    s.off('chat-message', bc.onChat);
     s.emit('leave-room', bc.roomId);
   }
   Object.values(bc.peerConnections).forEach(pc => { pc.onconnectionstatechange = null; pc.close(); });
   bc.localStream.getTracks().forEach(t => t.stop());
   bc.source.cleanup();
   bc = null;
+  chatReset(chatBc, false, 'reply to your viewers…');
   stRatioRow.classList.remove('locked');
   refreshShareUI();
 
@@ -946,7 +1052,8 @@ async function startView(roomId, name){
   if(!s){ setStatus(stViewerStatus, NO_SERVER_MSG, 'warn'); return; }
   if(vw) return;
 
-  const session = { roomId, pc: null, waitTimer: null, broadcasterId: null };
+  const session = { roomId, pc: null, waitTimer: null, broadcasterId: null, t0: Date.now() };
+  hideEndOverlay();
 
   const onOffer = async ({ sdp, broadcasterId }) => {
     console.log('Got offer from broadcaster');
@@ -995,7 +1102,7 @@ async function startView(roomId, name){
   };
   // broadcaster menghentikan stream
   const onStreamEnded = () => {
-    leaveView('the broadcaster ended the stream.', 'warn');
+    leaveView('the broadcaster ended the stream.', 'warn', true);
   };
   const onSignalError = ({ message }) => {
     leaveView(message, 'warn');
@@ -1006,13 +1113,22 @@ async function startView(roomId, name){
   s.on('no-stream', onNoStream);
   s.on('stream-ended', onStreamEnded);
   s.on('signal-error', onSignalError);
-  s.emit('join-as-viewer', s.isPeer ? { roomId, name } : roomId);
+  const onChat = msg => chatAdd(chatVw, msg);
+  const onHistory = ({ messages }) => {                // tanda terhubung ke broadcaster -> kolom komentar aktif
+    chatReset(chatVw, true, 'write a comment…');
+    (messages || []).forEach(m => chatAdd(chatVw, m));
+  };
+  s.on('chat-message', onChat);
+  s.on('chat-history', onHistory);
+  s.emit('join-as-viewer', { roomId, name });
 
   session.onOffer = onOffer;
   session.onIce = onIce;
   session.onNoStream = onNoStream;
   session.onStreamEnded = onStreamEnded;
   session.onSignalError = onSignalError;
+  session.onChat = onChat;
+  session.onHistory = onHistory;
   session.waitTimer = setTimeout(() => {
     setStatus(stViewerStatus, `no stream yet (${s.isPeer ? 'online' : 'local server'} mode) — check the token, or the broadcaster may not be live.`, 'warn');
   }, 10000);
@@ -1026,9 +1142,26 @@ async function startView(roomId, name){
   setStatus(stViewerStatus, 'joined — waiting for the broadcaster…');
 }
 
-function leaveView(message, kind){
+// ===== Layar "live has ended" untuk penonton =====
+// Muncul di atas video; video + kolom komentar langsung hilang.
+function showEndOverlay(watchedMs){
+  const s = Math.floor(watchedMs / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+  stEndText.textContent = 'thanks for watching ♡  you were here for ' + mm + ':' + ss;
+  stViewerBox.classList.add('ended');
+  stEndOverlay.hidden = false;
+  stVChatRow.style.display = 'none';
+}
+function hideEndOverlay(){
+  stViewerBox.classList.remove('ended');
+  stEndOverlay.hidden = true;
+  stVChatRow.style.display = '';
+}
+
+function leaveView(message, kind, ended){
   if(!vw) return;
   const s = socket;
+  const watchedMs = Date.now() - (vw.t0 || Date.now());
   clearTimeout(vw.waitTimer);
   if(s){
     s.off('offer', vw.onOffer);
@@ -1036,12 +1169,15 @@ function leaveView(message, kind){
     s.off('no-stream', vw.onNoStream);
     s.off('stream-ended', vw.onStreamEnded);
     s.off('signal-error', vw.onSignalError);
+    s.off('chat-message', vw.onChat);
+    s.off('chat-history', vw.onHistory);
     s.emit('leave-room', vw.roomId);
   }
   if(vw.pc){ vw.pc.onconnectionstatechange = null; vw.pc.close(); }
   stRemoteVideo.srcObject = null;
   fitBox(stRemoteVideo, 16, 9);
   vw = null;
+  chatReset(chatVw, false, 'join a stream to comment…');
 
   stJoinBtn.style.display = '';
   stLeaveBtn.style.display = 'none';
@@ -1049,9 +1185,11 @@ function leaveView(message, kind){
   stNameInput.disabled = false;
   lockTabs();
   setStatus(stViewerStatus, typeof message === 'string' ? message : 'left the stream.', kind);
+  if(ended) showEndOverlay(watchedMs);
 }
 
 // ===== UI wiring =====
+stEndClose.onclick = hideEndOverlay;
 stTabBroadcast.onclick = () => switchStreamTab('broadcast');
 stTabViewer.onclick = () => switchStreamTab('viewer');
 
@@ -1125,6 +1263,14 @@ stCamBtn.onclick = () => {
   settings.cam = bc.source.ctl.setCam(!settings.cam);
   refreshCamBtn();
 };
+
+// Komentar: kirim lewat tombol / Enter, klik komentar untuk membalas
+chatBindReply(chatBc);
+chatBindReply(chatVw);
+chatBc.send.onclick = () => chatSend(chatBc, bc && bc.roomId);
+chatVw.send.onclick = () => chatSend(chatVw, vw && vw.roomId);
+chatBc.input.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); chatSend(chatBc, bc && bc.roomId); } });
+chatVw.input.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); chatSend(chatVw, vw && vw.roomId); } });
 
 // Mute semua suara yang keluar ke viewer
 stMuteBtn.onclick = () => {
@@ -1214,6 +1360,16 @@ stNameInput.addEventListener('keydown', e => { if(e.key === 'Enter') joinFromInp
 const fitRemote = () => { if(stRemoteVideo.videoWidth) fitBox(stRemoteVideo, stRemoteVideo.videoWidth, stRemoteVideo.videoHeight); };
 stRemoteVideo.addEventListener('loadedmetadata', fitRemote);
 stRemoteVideo.addEventListener('resize', fitRemote);
+
+// Sesi stream "mulai" saat live (broadcast) atau sedang nonton. Kalau cuma kamera preview yang nyala,
+// pindah tab otomatis mematikan kameranya.
+if(window.BlushSession){
+  window.BlushSession.register('stream', {
+    label: 'stream',
+    busy: () => !!(bc || vw),
+    release: () => { if(!bc && !vw) initBroadcastUI(); }
+  });
+}
 
 stToken.textContent = TOKEN_PLACEHOLDER;
 refreshCamBtn();
